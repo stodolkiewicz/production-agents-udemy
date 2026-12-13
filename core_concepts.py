@@ -56,7 +56,24 @@ def demo_streaming():
     for chunk in chain.stream({"topic": "nature"}):
         print(chunk, end="", flush=True)
 
+def demo_schema_inspection():
+    """Demonstrate input/output schema inspection."""
+    prompt = ChatPromptTemplate.from_template(
+        "Summarize the following text: {text}"
+    )
+    model = ChatOpenAI(model="gpt-5.4-mini", temperature=0.7)
+    parser = StrOutputParser()
+
+    chain = prompt | model | parser
+
+    input_schema = chain.input_schema.model_json_schema()
+    output_schema = chain.output_schema.model_json_schema()
+
+    print(f"Input Schema: {input_schema}")
+    print(f"Output Schema: {output_schema}")
+
 if __name__ == "__main__":
     # demo_basic_chain()
     # demo_batch_execution()
-    demo_streaming()
+    # demo_streaming()
+    demo_schema_inspection()
