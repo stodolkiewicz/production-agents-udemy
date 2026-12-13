@@ -1,3 +1,5 @@
+from ast import List
+
 from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
@@ -25,5 +27,36 @@ def demo_basic_chain():
 
     return chain
 
+def demo_batch_execution():
+    """Demonstrate batch execution for multiple inputs."""
+    prompt = ChatPromptTemplate.from_template("Translate to French: {text}. Output translation ONLY and nothing else.")
+    model = ChatOpenAI(model="gpt-4o-mini")
+    parser = StrOutputParser()
+
+    chain = prompt | model | parser
+
+    inputs = [
+        {"text": "Hello, how re you?"},
+        {"text": "What is your name?"},
+    ]
+
+    results: List[str] = chain.batch(inputs)
+
+    for text in zip(inputs, results):
+        print(f"Input: {text[0]["text"]} => Output: {text[1]}")
+
+def demo_streaming():
+    """Demonstrate streaming for real-time output"""
+    prompt = ChatPromptTemplate.from_template("Write a 10 lines haiku about: {topic}")
+    model = ChatOpenAI(model="gpt-4o-mini")
+    parser = StrOutputParser()
+    chain = prompt | model | parser
+
+    print("Streaming output: ")
+    for chunk in chain.stream({"topic": "nature"}):
+        print(chunk, end="", flush=True)
+
 if __name__ == "__main__":
-    demo_basic_chain()
+    # demo_basic_chain()
+    # demo_batch_execution()
+    demo_streaming()
