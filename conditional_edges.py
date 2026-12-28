@@ -2,6 +2,7 @@ from typing import TypedDict, Literal
 
 from dotenv import load_dotenv
 from langchain.chat_models import init_chat_model
+from langgraph import graph
 from langgraph.constants import START, END
 from langgraph.graph import StateGraph
 
@@ -80,5 +81,86 @@ def demo_basic_routing():
         print(f"Type: {result['query_type']}")
         print(f"Response: {result['response']}")
 
+# ----------- conditional looping -------------------------
+class QualityState(TypedDict):
+    content: str
+    quality_score: int
+    feedback: str
+    final_content: str
+    iteration: int
+
+def demo_conditional_loop():
+    def evaluate_quality(state: QualityState) -> dict:
+        response = llm.invoke(
+            f"Rate this content quality from 1-10.  Reply with just a number/ \n\n"
+            f"Content: {state['content']}"
+        )
+
+        try:
+            score = int(response.content.strip())
+        except:
+            score = 5
+
+        return {
+            "quality_score": score
+        }
+
+    def improve_content(state: QualityState) -> dict:
+        response = llm.invoke(
+            f"Improve this content to be more engaging and clear: \n\n"
+            f"{state['content']}"
+        )
+
+        return {
+            "content": response.content,
+            "iteration": state["iteration"] + 1
+        }
+
+    def finalize_content(state: QualityState) -> dict:
+        return {
+            "final_content": state['content'],
+            "feedback": f"Approved after {state['iteration']} iterations with score {state['quality_score']}"
+        }
+
+    def should_continue(state: QualityState) -> Literal["improve", "finalize"]:
+        if state["quality_score"] >= 9:
+            return "finalize"
+        elif state["iteration"] >= 3:
+            return "finalize"
+        else:
+            return "improve"
+
+    graph = StateGraph(QualityState)
+    graph.add_node("evaluate", evaluate_quality)
+    graph.add_node("improve", improve_content)
+    graph.add_node("finalize", finalize_content)
+
+    graph.add_edge(START, "evaluate")
+    graph.add_conditional_edges(
+        "evaluate",
+        should_continue,
+        {
+            "improve": "improve",
+            "finalize": "finalize"
+        }
+    )
+    graph.add_edge("improve", "evaluate")
+    graph.add_edge("finalize", END)
+
+    app = graph.compile()
+
+    result = app.invoke({
+        "content": "AI is cool",
+        "quality_score": 0,
+        "feedback": "",
+        "final_content": "",
+        "iteration": 0
+    })
+
+    print(f"Original: AI is cool")
+    print(f"Final: {result['final_content']}")
+    print(f"Feedback: {result['feedback']}")
+
 if __name__ == "__main__":
-    demo_basic_routing()
+    # demo_basic_routing()
+    demo_conditional_loop()
